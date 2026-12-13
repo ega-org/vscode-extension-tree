@@ -14,6 +14,16 @@ suite('Extension Test Suite', () => {
 		assert.strictEqual(-1, [1, 2, 3].indexOf(0));
 	});
 
+	test('Extension loads with AI features disabled in the test profile', async () => {
+		assert.strictEqual(vscode.workspace.getConfiguration('chat').get('disableAIFeatures'), true);
+		const extension = vscode.extensions.getExtension('akiega.tree');
+		assert.ok(extension, 'Tree extension was not loaded');
+		await extension.activate();
+		const commands = await vscode.commands.getCommands(true);
+		assert.ok(commands.includes('tree.cmd'));
+		assert.ok(commands.includes('tree.refreshEntry'));
+	});
+
 	test('Preview panel renders sanitized tree HTML for UI smoke test', () => {
 		const html = PreviewPanelManager.renderTreeHtml('src\\file.ts\n<script>alert(1)</script>', 'demo/project');
 		assert.match(html, /<title>Tree from: demo\/project<\/title>/);
