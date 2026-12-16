@@ -13,12 +13,12 @@
 	],
 	"repository": {
 		"type": "git",
-		"url": "https://github.com/AkiEga/vscode-extension-tree.git"
+		"url": "https://github.com/ega-org/vscode-extension-tree.git"
 	},
 	"bugs": {
-		"url": "https://github.com/AkiEga/vscode-extension-tree/issues"
+		"url": "https://github.com/ega-org/vscode-extension-tree/issues"
 	},
-	"homepage": "https://github.com/AkiEga/vscode-extension-tree#readme",
+	"homepage": "https://github.com/ega-org/vscode-extension-tree#readme",
 	"activationEvents": [
 		"onStartupFinished"
 	],

@@ -35,6 +35,7 @@ T.B.D
 
 ## Automation
 - `CI` workflow builds the extension on push / pull request.
+- `Publish VSIX` runs the CI test matrix and packages the extension on manual dispatch or a published, non-prerelease GitHub Release. Release tags must match the package version, optionally prefixed with `v`. A non-prerelease receives the VSIX and publishes the same package to the VS Code Marketplace; prereleases are skipped entirely. Configure the `VSCE_PAT` Actions secret with access to the `akiega` Marketplace publisher; manual dispatch does not publish.
 - `Dependabot automations` workflow auto-approves and enables auto-merge for safe Dependabot version updates.
 - `Dependabot security fix` workflow (weekly + manual) checks open Dependabot alerts and opens a pull request with `npm audit fix --package-lock-only` updates when fixes are available.
 

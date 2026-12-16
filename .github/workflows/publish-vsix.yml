@@ -7,7 +7,15 @@ on:
       - published
 
 jobs:
-  package-and-publish:
+  test:
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'release' && toJSON(github.event.release.prerelease) == 'false')
+    permissions:
+      contents: read
+    uses: ./.github/workflows/ci.yml
+
+  package:
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'release' && toJSON(github.event.release.prerelease) == 'false')
+    needs: test
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -22,20 +30,68 @@ jobs:
           node-version: 24
           cache: npm
 
+      - name: Check release tag matches package version
+        if: github.event_name == 'release'
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          node -e '
+            const tag = process.env.RELEASE_TAG;
+            const { version } = require("./package.json");
+            if (typeof version !== "string" || !version || (tag !== version && tag !== `v${version}`)) {
+              console.error(`Release tag ${JSON.stringify(tag)} does not match package version ${JSON.stringify(version)}`);
+              process.exit(1);
+            }
+          '
+
       - name: Install dependencies
-        run: npm install
+        run: npm ci
+
+      - name: Build VS Code extension
+        run: npm run package
 
       - name: Build VSIX package
-        run: npx @vscode/vsce package --no-dependencies
+        run: npx --no-install vsce package --no-dependencies --out extension.vsix
 
       - name: Upload VSIX artifact
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: extension-vsix
-          path: '*.vsix'
+          path: extension.vsix
+          if-no-files-found: error
 
       - name: Upload VSIX to release
-        if: github.event_name == 'release'
+        if: github.event_name == 'release' && toJSON(github.event.release.prerelease) == 'false'
         uses: softprops/action-gh-release@153bb8e04406b158c6c84fc1615b65b24149a1fe
         with:
-          files: '*.vsix'
+          files: extension.vsix
+
+  publish:
+    if: github.event_name == 'release' && toJSON(github.event.release.prerelease) == 'false'
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Check out code
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Download VSIX artifact
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: extension-vsix
+
+      - name: Publish VSIX to Marketplace
+        env:
+          VSCE_PAT: ${{ secrets.VSCE_PAT }}
+        run: npx --no-install vsce publish --packagePath extension.vsix
