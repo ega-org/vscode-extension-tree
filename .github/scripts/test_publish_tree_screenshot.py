@@ -102,7 +102,7 @@ class PublisherTest(unittest.TestCase):
                  mock.patch.object(publisher, "api", return_value=screenshot_archive()):
                 publisher.main()
             endpoint, request = calls[-1]
-            self.assertTrue(endpoint.endswith("/pulls/37/artifacts/Automated%20Tree%20screenshot"))
+            self.assertTrue(endpoint.endswith("/pulls/37/artifacts/QXV0b21hdGVkIFRyZWUgc2NyZWVuc2hvdA"))
             self.assertEqual(request["method"], "PUT")
             self.assertEqual(request["data"]["commit_oid"], SHA)
             self.assertIn("data:image/png;base64,", request["data"]["body"])
