@@ -62,7 +62,7 @@ jobs:
 
       - name: Upload VSIX to release
         if: github.event_name == 'release' && toJSON(github.event.release.prerelease) == 'false'
-        uses: softprops/action-gh-release@153bb8e04406b158c6c84fc1615b65b24149a1fe
+        uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5
         with:
           files: extension.vsix
 
