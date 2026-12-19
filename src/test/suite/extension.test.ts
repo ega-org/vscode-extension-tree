@@ -57,4 +57,33 @@ suite('Extension Test Suite', () => {
 			fs.rmSync(tempRoot, { recursive: true, force: true });
 		}
 	});
+
+	if (process.env.TREE_SCREENSHOT_READY_FILE && process.env.TREE_SCREENSHOT_DONE_FILE) {
+		test('Show the Tree preview for screenshot capture', async function () {
+			this.timeout(90_000);
+			const workspace = vscode.workspace.workspaceFolders?.[0];
+			assert.ok(workspace, 'Screenshot workspace is missing');
+			const extension = vscode.extensions.getExtension('akiega.tree');
+			assert.ok(extension, 'Tree extension was not loaded');
+			await extension.activate();
+			await vscode.commands.executeCommand('workbench.view.explorer');
+			await vscode.commands.executeCommand('fileTree.focus');
+
+			const provider = new FileTreeItemsProvider([workspace]);
+			const [root] = await provider.getChildren();
+			assert.ok(root);
+			const children = await provider.getChildren(root);
+			const src = children.find(child => child.label === 'src/');
+			assert.ok(src, 'Demo src directory is missing');
+			src.collapsibleState = vscode.TreeItemCollapsibleState.Expanded;
+			await provider.getChildren(src);
+			await vscode.commands.executeCommand('tree.cmd', root);
+
+			fs.writeFileSync(process.env.TREE_SCREENSHOT_READY_FILE!, 'ready');
+			const doneFile = process.env.TREE_SCREENSHOT_DONE_FILE!;
+			while (!fs.existsSync(doneFile)) {
+				await new Promise(resolve => setTimeout(resolve, 200));
+			}
+		});
+	}
 });
