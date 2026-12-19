@@ -172,9 +172,8 @@ def main():
         f"<img alt=\"Tree extension in VS Code\" src=\"data:image/png;base64,{encoded}\">"
         "</body></html>"
     )
-    name_key = base64.urlsafe_b64encode(b"Automated Tree screenshot").decode("ascii").rstrip("=")
     result = api_json(
-        f"{prefix}/pulls/{number}/artifacts/{name_key}",
+        f"{prefix}/pulls/{number}/artifacts/Automated%20Tree%20screenshot",
         method="PUT",
         data={"type": "embedded_html", "body": html, "commit_oid": sha},
     )
