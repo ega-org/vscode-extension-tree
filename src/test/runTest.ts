@@ -18,9 +18,19 @@ async function main() {
 		userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tree-vscode-test-'));
 		const userSettingsDir = path.join(userDataDir, 'User');
 		fs.mkdirSync(userSettingsDir);
+		const screenshotWorkspace = process.env.TREE_SCREENSHOT_WORKSPACE;
+		const settings: Record<string, string | boolean> = {};
+		settings['chat.disableAIFeatures'] = true;
+		if (screenshotWorkspace) {
+			settings['tree.view-type'] = 'WebViewPanel';
+			settings['window.title'] = 'Tree extension demo';
+			settings['workbench.startupEditor'] = 'none';
+			settings['workbench.editor.showTabs'] = 'none';
+			settings['telemetry.telemetryLevel'] = 'off';
+		}
 		fs.writeFileSync(
 			path.join(userSettingsDir, 'settings.json'),
-			JSON.stringify({ 'chat.disableAIFeatures': true })
+			JSON.stringify(settings)
 		);
 
 		// Download VS Code, unzip it and run the integration test
@@ -28,7 +38,10 @@ async function main() {
 			extensionDevelopmentPath,
 			extensionTestsPath,
 			version: process.env.VSCODE_VERSION || 'stable',
-			launchArgs: ['--disable-extensions', '--user-data-dir', userDataDir]
+			launchArgs: [
+				'--disable-extensions', '--user-data-dir', userDataDir,
+				...(screenshotWorkspace ? ['--skip-welcome', '--skip-release-notes', '--disable-workspace-trust', screenshotWorkspace] : [])
+			]
 		});
 	} catch (err) {
 		console.error('Failed to run tests', err);

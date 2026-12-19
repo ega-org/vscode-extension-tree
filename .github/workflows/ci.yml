@@ -41,6 +41,10 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Test screenshot publisher
+        if: runner.os == 'Linux' && matrix.vscode == 'stable'
+        run: python3 -m unittest discover -s .github/scripts -p 'test_publish_tree_screenshot.py' -v
+
       - name: Build VS Code extension
         run: npm run package
 
