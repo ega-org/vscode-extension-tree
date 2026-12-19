@@ -2,7 +2,7 @@
 	"name": "tree",
 	"displayName": "tree",
 	"description": "a tool of tree command utilized vscode gui functions",
-	"version": "0.22.0",
+	"version": "0.24.0",
 	"license": "Beerware(SEE LICENSE IN [LICENSE.md](./LICENSE.md))",
 	"publisher": "akiega",
 	"engines": {
