@@ -50,6 +50,10 @@ jobs:
         if: runner.os == 'Linux' && matrix.vscode == 'stable'
         run: python3 -m unittest discover -s .github/scripts -p 'test_publish_tree_screenshot.py' -v
 
+      - name: Test release planning
+        if: runner.os == 'Linux' && matrix.vscode == 'stable'
+        run: node --test .github/scripts/plan-release.test.mjs
+
       - name: Build VS Code extension
         run: npm run package
 
