@@ -48,7 +48,7 @@ T.B.D
 4. The Release triggers a separate publish run: it validates that the tag is exactly `release/v<package.json version>`, runs CI, attaches `extension.vsix`, then waits for approval of the `marketplace-production` environment (required reviewer, admin bypass disabled) before `vsce publish --oidc`. No PAT is used; `id-token: write` is only on the publish job and `contents: write` only on the attach job. Pushing a tag alone never publishes.
 
 #### One-time setup for automatic tagging (before merging this workflow)
-- Create the `release-tagging` environment: restrict deployment branches to `master`, require a reviewer, disable admin bypass.
+- Create the `release-tagging` environment: restrict deployment branches to `master` and require a reviewer. In **Settings > Environments > release-tagging**, deselect **Allow administrators to bypass configured protection rules** and save; verify this before merging and after any environment changes. The workflow checks for required reviewers, but cannot verify the admin-bypass setting through the environment API.
 - Create a GitHub App installed only on this repository with **Contents: read and write** and nothing else. Store its ID as the environment variable `RELEASE_APP_ID` and its private key as the environment secret `RELEASE_APP_PRIVATE_KEY` (environment-level, not repository-level).
 - Add a tag ruleset for `refs/tags/release/*` that blocks update and deletion and allows creation only for that App, so humans and `GITHUB_TOKEN` cannot move or forge release tags.
 - Until `release-tagging` exists, the first qualifying push to `master` will stall or fail at `create-release` without creating anything; the manual path (publishing a Release with tag `release/v<version>` yourself) keeps working.

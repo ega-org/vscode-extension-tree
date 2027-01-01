@@ -159,14 +159,14 @@ jobs:
       actions: read
     environment: release-tagging
     steps:
-      - name: Verify release-tagging protection
+      - name: Verify release-tagging reviewers
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           protected=$(gh api "repos/$GITHUB_REPOSITORY/environments/release-tagging" --jq \
-            '.can_admins_bypass == false and any(.protection_rules[]; .type == "required_reviewers" and (.reviewers | length) > 0)')
+            'any(.protection_rules[]; .type == "required_reviewers" and (.reviewers | length) > 0)')
           if [[ "$protected" != true ]]; then
-            echo "::error::Configure required reviewers and disable admin bypass for release-tagging before creating a release."
+            echo "::error::Configure required reviewers for release-tagging before creating a release."
             exit 1
           fi
       - name: Create release App token
