@@ -2,95 +2,171 @@ name: Publish VSIX
 
 on:
   workflow_dispatch:
+    inputs:
+      bump:
+        description: Version increment for the bump PR
+        required: true
+        type: choice
+        options:
+          - patch
+          - minor
+          - major
   release:
-    types:
-      - published
+    types: [published]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-vsix-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
-  test:
-    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'release' && toJSON(github.event.release.prerelease) == 'false')
-    permissions:
-      contents: read
-    uses: ./.github/workflows/ci.yml
-
-  package:
-    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'release' && toJSON(github.event.release.prerelease) == 'false')
-    needs: test
+  bump-version:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     permissions:
       contents: write
-
+      pull-requests: write
     steps:
-      - name: Check out code
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-
-      - name: Set up Node.js
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+      - name: Require master
+        run: |
+          if [[ "$GITHUB_REF" != refs/heads/master ]]; then
+            echo "::error::Select the master branch when running a version bump."
+            exit 1
+          fi
+      - uses: actions/checkout@v4.4.0
         with:
-          node-version: 24
-          cache: npm
+          persist-credentials: false
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Bump package version
+        id: version
+        env:
+          BUMP: ${{ inputs.bump }}
+        run: |
+          version=$(node .github/scripts/next-version.mjs "$BUMP")
+          npm version "$version" --no-git-tag-version --ignore-scripts
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Open version-bump PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          if [[ "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/master" --jq .object.sha)" != "$GITHUB_SHA" ]]; then
+            echo "::error::Could not confirm this run is on current master. Start a new run from master."
+            exit 1
+          fi
 
-      - name: Check release tag matches package version
-        if: github.event_name == 'release'
+          branch="version-bump/v${VERSION}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- package.json package-lock.json
+          git commit -m "Bump version to v$VERSION"
+          git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push origin "HEAD:refs/heads/$branch"
+          if ! gh pr create --repo "$GITHUB_REPOSITORY" --base master --head "$branch" \
+            --title "Bump version to v$VERSION" \
+            --body "Updates the package and lockfile version. After merging, publish a stable GitHub Release for tag \`release/v$VERSION\` on the merge commit, then approve the \`marketplace-production\` deployment to publish the VSIX."; then
+            echo "::error::Could not open the version-bump PR. Check the error above and the repository's Actions setting for creating pull requests. The pushed branch is $branch."
+            exit 1
+          fi
+
+  validate:
+    if: github.event_name == 'release' && toJSON(github.event.release.prerelease) == 'false'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Validate release tag and publisher
         env:
           RELEASE_TAG: ${{ github.event.release.tag_name }}
         run: |
-          node -e '
-            const tag = process.env.RELEASE_TAG;
-            const { version } = require("./package.json");
-            if (typeof version !== "string" || !version || (tag !== version && tag !== `v${version}`)) {
-              console.error(`Release tag ${JSON.stringify(tag)} does not match package version ${JSON.stringify(version)}`);
-              process.exit(1);
-            }
-          '
+          node <<'NODE'
+          const { publisher, version } = require('./package.json');
+          const tag = process.env.RELEASE_TAG;
+          const expectedTag = `release/v${version}`;
+          if (typeof version !== 'string' || !version || tag !== expectedTag) {
+            throw new Error(`Release tag ${JSON.stringify(tag)} must be exactly ${JSON.stringify(expectedTag)} (release/v + package.json version)`);
+          }
+          if (publisher !== 'akiega') {
+            throw new Error(`Expected Marketplace publisher "akiega", got ${JSON.stringify(publisher)}`);
+          }
+          NODE
 
-      - name: Install dependencies
-        run: npm ci
+  test:
+    needs: validate
+    if: '!cancelled() && needs.validate.result == ''success'''
+    uses: ./.github/workflows/ci.yml
 
-      - name: Build VS Code extension
-        run: npm run package
-
-      - name: Build VSIX package
+  package:
+    needs: [validate, test]
+    if: >-
+      !cancelled() && github.event_name == 'release' &&
+      needs.validate.result == 'success' && needs.test.result == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - name: Package VSIX
         run: npx --no-install vsce package --no-dependencies --out extension.vsix
-
-      - name: Upload VSIX artifact
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: extension-vsix
           path: extension.vsix
           if-no-files-found: error
 
-      - name: Upload VSIX to release
-        if: github.event_name == 'release' && toJSON(github.event.release.prerelease) == 'false'
-        uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3
+  attach:
+    needs: [validate, package]
+    if: >-
+      !cancelled() && github.event_name == 'release' &&
+      needs.validate.result == 'success' && needs.package.result == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: extension-vsix
+      - name: Attach VSIX to the GitHub release
+        uses: softprops/action-gh-release@v3.1.0
         with:
           files: extension.vsix
+          fail_on_unmatched_files: true
 
   publish:
-    if: github.event_name == 'release' && toJSON(github.event.release.prerelease) == 'false'
-    needs: package
+    needs: [validate, attach]
+    if: >-
+      !cancelled() && github.event_name == 'release' &&
+      needs.validate.result == 'success' && needs.attach.result == 'success'
     runs-on: ubuntu-latest
+    environment: marketplace-production
     permissions:
       contents: read
       id-token: write
-
     steps:
-      - name: Check out code
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-
-      - name: Set up Node.js
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+      - uses: actions/checkout@v4.4.0
         with:
-          node-version: 24
-          cache: npm
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Download VSIX artifact
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+          persist-credentials: false
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts
+      - uses: actions/download-artifact@v8.0.2
         with:
           name: extension-vsix
-
-      - name: Publish VSIX to Marketplace
+      - name: Publish VSIX to the Marketplace
         run: npx --no-install vsce publish --oidc --packagePath extension.vsix
