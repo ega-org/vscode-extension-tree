@@ -13,7 +13,7 @@ const { tag, reason } = await planRelease({
   sha,
   lookupTag: candidate => {
     const ref = `refs/tags/${candidate}`;
-    const output = execFileSync('git', ['ls-remote', 'origin', ref, `${ref}^{}`], { encoding: 'utf8' });
+    const output = execFileSync('git', ['-c', 'credential.helper=', '-c', 'credential.helper=!gh auth git-credential', 'ls-remote', 'origin', ref, `${ref}^{}`], { encoding: 'utf8' });
     return resolveTagRef(output, ref);
   },
   isAncestor: (ancestor, descendant) => {
