@@ -64,7 +64,6 @@ export class FileTreeItemsProvider implements vscode.TreeDataProvider<FileItem> 
 	sortFileItems(fileItems:FileItem[]): FileItem[] {
 		const folders:FileItem[] = [];
 		const files:FileItem[] = [];
-		let ret:FileItem[] = [];
 		// select folder/file
 		fileItems.forEach((f:FileItem)=>{
 			const path = f.resourceUri.fsPath;
@@ -85,7 +84,7 @@ export class FileTreeItemsProvider implements vscode.TreeDataProvider<FileItem> 
 		});
 
 		// merge
-		ret = folders.concat(files);
+		const ret:FileItem[] = folders.concat(files);
 
 		return ret;
 	}

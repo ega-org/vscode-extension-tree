@@ -1,0 +1,11 @@
+{
+	"name": "tree-lint",
+	"private": true,
+	"description": "Isolated lint toolchain: typescript-eslint does not support TypeScript 7 yet, so it keeps its own TypeScript 6.",
+	"devDependencies": {
+		"@eslint/js": "^10.0.1",
+		"eslint": "^10.17.0",
+		"typescript": "~6.0.3",
+		"typescript-eslint": "^8.79.0"
+	}
+}
